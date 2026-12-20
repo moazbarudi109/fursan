@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>حضور فرسان الفجر - QR</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #012f29;
+      --bg-card: #10423d;
+      --cream: #f8f4e8;
+      --gold: #e5c16b;
+      --gold-muted: #b29e61;
+      --text-dark: #0b2421;
+    }
+    * { box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg-dark);
+      color: var(--cream);
+      padding: 16px;
+    }
+    .container { max-width: 1050px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; padding: 16px 20px; border-radius: 14px;
+      background: var(--bg-card); border: 1px solid var(--gold-muted);
+    }
+    h1 { margin: 0; font-size: 1.4rem; color: var(--gold); }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+    button {
+      cursor: pointer; border: none; border-radius: 10px;
+      padding: 10px 16px; font-weight: 700; font-size: 0.95rem;
+      background: var(--gold); color: var(--text-dark);
+    }
+    button.secondary {
+      background: transparent; color: var(--cream);
+      border: 1px solid var(--gold-muted);
+    }
+    button.danger { background: #8f2d2d; color: #fff; }
+    .panel {
+      display: none; background: var(--bg-card); border-radius: 14px;
+      padding: 18px; border: 1px solid rgba(229,193,107,0.35);
+    }
+    .panel.active { display: block; }
+    textarea, input {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--gold-muted); background: var(--bg-dark);
+      color: var(--cream); font-size: 0.95rem; margin-bottom: 10px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .cards-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 14px; margin-top: 16px;
+    }
+    .qr-card {
+      background: var(--cream); color: var(--text-dark);
+      border-radius: 12px; padding: 12px; text-align: center;
+      border: 2px solid var(--gold);
+    }
+    .qr-card .name { font-weight: 800; font-size: 1rem; margin-top: 8px; }
+    .qr-card .id { font-size: 0.8rem; color: #475569; }
+    .qr-box { display: flex; justify-content: center; align-items: center; min-height: 136px; }
+    #reader {
+      max-width: 460px; margin: 12px auto; border-radius: 12px;
+      overflow: hidden; background: #000;
+    }
+    .status {
+      margin-top: 10px; padding: 10px 14px; border-radius: 10px;
+      background: rgba(229,193,107,0.14); border: 1px solid var(--gold);
+      font-weight: 700;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 0.92rem; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid rgba(248,244,232,0.16); text-align: right; }
+    th { color: var(--gold); }
+    .hint { font-size: 0.85rem; color: #e6dfc8; opacity: 0.9; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      header, .tabs, .no-print { display: none !important; }
+      .panel { display: block !important; border: none; background: #fff; padding: 0; }
+      .cards-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+      .qr-card { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🕌 حضور فرسان الفجر</h1>
+      <div class="row no-print">
+        <button onclick="exportExcel()">تصدير Excel (.xlsx)</button>
+        <button class="secondary" onclick="exportCSV()">تصدير CSV</button>
+      </div>
+    </header>
+
+    <div class="tabs no-print">
+      <button onclick="switchTab('studentsTab', this)">1. الأسماء وبطاقات QR</button>
+      <button class="secondary" onclick="switchTab('scanTab', this)">2. مسح QR للحضور</button>
+      <button class="secondary" onclick="switchTab('logsTab', this)">3. سجل الحضور</button>
+    </div>
+
+    <!-- تبويب الأسماء والبطاقات -->
+    <section id="studentsTab" class="panel active">
+      <div class="no-print">
+        <label>أدخل أسماء الطلاب (اسم واحد في كل سطر):</label>
+        <textarea id="namesInput" rows="5" placeholder="أحمد محمود&#10;عمر خالد&#10;يوسف حسن"></textarea>
+        <div class="row">
+          <button onclick="addStudents()">إضافة وتوليد QR</button>
+          <button class="secondary" onclick="window.print()">طباعة البطاقات</button>
+          <button class="danger" onclick="clearStudents()">مسح الطلاب</button>
+        </div>
+      </div>
+      <div id="cardsGrid" class="cards-grid"></div>
+    </section>
+
+    <!-- تبويب المسح -->
+    <section id="scanTab" class="panel">
+      <p class="hint">
+        ملاحظة: لفتح الكاميرا على الجوال دون خطأ <code>NotAllowedError</code>، افتح الصفحة عبر رابط <strong>HTTPS</strong> (مثل GitHub Pages) واسمح للكاميرا.
+      </p>
+      <div class="row">
+        <button onclick="startScanner()">تشغيل الكاميرا</button>
+        <button class="secondary" onclick="stopScanner()">إيقاف الكاميرا</button>
+      </div>
+      <div id="reader"></div>
+      <div id="scanStatus" class="status">بانتظار مسح بطاقة طالب...</div>
+    </section>
+
+    <!-- تبويب السجل -->
+    <section id="logsTab" class="panel">
+      <div class="row no-print">
+        <input id="searchLog" type="text" placeholder="بحث بالاسم أو التاريخ..." oninput="renderLogs()" style="max-width:300px;margin:0;" />
+        <button class="danger" onclick="clearLogs()">تفريغ السجل</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>الرمز</th>
+            <th>اسم الطالب</th>
+            <th>التاريخ</th>
+            <th>الوقت</th>
+          </tr>
+        </thead>
+        <tbody id="logsBody"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script>
+    const KEY_STUDENTS = 'fursan_students_v1';
+    const KEY_LOGS = 'fursan_logs_v1';
+    let students = JSON.parse(localStorage.getItem(KEY_STUDENTS) || '[]');
+    let logs = JSON.parse(localStorage.getItem(KEY_LOGS) || '[]');
+    let html5Qr = null;
+    let lastScan = { code: '', time: 0 };
+
+    function switchTab(id, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.querySelectorAll('.tabs button').forEach(b => b.classList.add('secondary'));
+      if (btn) btn.classList.remove('secondary');
+      if (id !== 'scanTab') stopScanner();
+      if (id === 'logsTab') renderLogs();
+      if (id === 'studentsTab') renderCards();
+    }
+
+    function addStudents() {
+      const lines = document.getElementById('namesInput').value
+        .split('\n').map(s => s.trim()).filter(Boolean);
+      if (!lines.length) return;
+      const start = students.length + 1;
+      lines.forEach((name, idx) => {
+        const num = String(start + idx).padStart(3, '0');
+        students.push({ id: `FF-${num}`, name });
+      });
+      localStorage.setItem(KEY_STUDENTS, JSON.stringify(students));
+      document.getElementById('namesInput').value = '';
+      renderCards();
+    }
+
+    function renderCards() {
+      const grid = document.getElementById('cardsGrid');
+      grid.innerHTML = '';
+      students.forEach((st, i) => {
+        const card = document.createElement('div');
+        card.className = 'qr-card';
+        const boxId = `qr-${i}`;
+        card.innerHTML = `
+          <div class="qr-box" id="${boxId}"></div>
+          <div class="name">${escapeHtml(st.name)}</div>
+          <div class="id">${st.id}</div>
+        `;
+        grid.appendChild(card);
+        new QRCode(document.getElementById(boxId), {
+          text: JSON.stringify({ id: st.id, name: st.name }),
+          width: 128,
+          height: 128,
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      });
+    }
+
+    async function startScanner() {
+      const statusEl = document.getElementById('scanStatus');
+      if (html5Qr) return;
+      html5Qr = new Html5Qrcode('reader');
+      try {
+        await html5Qr.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          onScanSuccess
+        );
+        statusEl.textContent = 'الكاميرا تعمل — وجّهها نحو بطاقة QR.';
+      } catch (err) {
+        html5Qr = null;
+        statusEl.textContent = `تعذر فتح الكاميرا: ${err?.name || err}. تأكد من فتح الصفحة عبر HTTPS ومنح الإذن.`;
+      }
+    }
+
+    async function stopScanner() {
+      if (!html5Qr) return;
+      try { await html5Qr.stop(); await html5Qr.clear(); } catch (_) {}
+      html5Qr = null;
+    }
+
+    function onScanSuccess(decodedText) {
+      const now = Date.now();
+      if (decodedText === lastScan.code && now - lastScan.time < 3000) return;
+      lastScan = { code: decodedText, time: now };
+
+      let student = null;
+      try {
+        const parsed = JSON.parse(decodedText);
+        student = students.find(s => s.id === parsed.id) || parsed;
+      } catch (_) {
+        student = students.find(s => s.id === decodedText || s.name === decodedText);
+      }
+      if (!student || !student.name) {
+        document.getElementById('scanStatus').textContent = 'بطاقة غير معروفة.';
+        return;
+      }
+
+      const d = new Date();
+      const dateStr = d.toISOString().slice(0, 10);
+      const timeStr = d.toTimeString().slice(0, 5);
+
+      const alreadyToday = logs.some(l => l.id === student.id && l.date === dateStr);
+      if (alreadyToday) {
+        document.getElementById('scanStatus').textContent = `تم تسجيل حضور (${student.name}) مسبقاً اليوم.`;
+        return;
+      }
+
+      logs.unshift({ id: student.id, name: student.name, date: dateStr, time: timeStr });
+      localStorage.setItem(KEY_LOGS, JSON.stringify(logs));
+      document.getElementById('scanStatus').textContent = `✅ تم تسجيل حضور: ${student.name} (${timeStr})`;
+    }
+
+    function renderLogs() {
+      const q = (document.getElementById('searchLog')?.value || '').trim().toLowerCase();
+      const tbody = document.getElementById('logsBody');
+      const filtered = logs.filter(l =>
+        l.name.toLowerCase().includes(q) || l.date.includes(q) || l.id.toLowerCase().includes(q)
+      );
+      tbody.innerHTML = filtered.map((l, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td>${l.id}</td>
+          <td>${escapeHtml(l.name)}</td>
+          <td>${l.date}</td>
+          <td>${l.time}</td>
+        </tr>
+      `).join('');
+    }
+
+    function exportExcel() {
+      if (!logs.length) return alert('لا يوجد سجل لتصديره.');
+      const rows = logs.map((l, i) => ({
+        'م': i + 1,
+        'الرمز': l.id,
+        'اسم الطالب': l.name,
+        'التاريخ': l.date,
+        'الوقت': l.time
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'حضور_فرسان_الفجر');
+      XLSX.writeFile(wb, `حضور_فرسان_الفجر_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    }
+
+    function exportCSV() {
+      if (!logs.length) return alert('لا يوجد سجل لتصديره.');
+      const header = ['م,الرمز,اسم الطالب,التاريخ,الوقت'];
+      const body = logs.map((l, i) => `${i + 1},${l.id},"${l.name}",${l.date},${l.time}`);
+      const blob = new Blob(['\uFEFF' + header.concat(body).join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `حضور_فرسان_الفجر_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
+    function clearStudents() {
+      if (!confirm('حذف جميع الطلاب والبطاقات؟')) return;
+      students = [];
+      localStorage.removeItem(KEY_STUDENTS);
+      renderCards();
+    }
+
+    function clearLogs() {
+      if (!confirm('تفريغ سجل الحضور؟')) return;
+      logs = [];
+      localStorage.removeItem(KEY_LOGS);
+      renderLogs();
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    renderCards();
+    renderLogs();
+  </script>
+</body>
+</html>
